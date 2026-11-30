@@ -15,13 +15,12 @@ export const discoveryDescription: INodeProperties[] = [
 				value: 'webSearch',
 				action: 'Search the web',
 				description:
-					'Search the web and return matching pages with their URLs, titles, and descriptions',
+					'Search the web and return ranked results with titles, URLs, descriptions, and sources',
 				routing: {
 					request: {
 						method: 'GET',
 						baseURL: 'https://api.mrscraper.com',
 						url: '/',
-						timeout: 120000,
 					},
 					send: {
 						type: 'query',
