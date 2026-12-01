@@ -1,5 +1,6 @@
 node_modules/
 dist/
+test-results/
 
 # Use npm only (CI runs `npm ci`). Ignore other package managers' lockfiles.
 pnpm-lock.yaml

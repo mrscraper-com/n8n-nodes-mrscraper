@@ -1,12 +1,28 @@
 import { NodeOperationError, type IDataObject, type PreSendAction } from 'n8n-workflow';
 
-export const preparePageRequest: PreSendAction = async function (requestOptions) {
-	const operation = this.getNodeParameter('operation') as string;
-	const supplied = (requestOptions.qs ?? {}) as IDataObject;
-	const allowed = [
+// Query fields of each page operation, in the order MrScraper expects them on the wire.
+const queryOrder: Record<string, string[]> = {
+	scrapeHtml: [
 		'url',
 		'html',
 		'markdown',
+		'browserRendering',
+		'timeout',
+		'warmStart',
+		'blockResources',
+		'waitForSelector',
+		'geoCode',
+		'saveResult',
+		'tokenCap',
+		'maxAge',
+		'maxRetries',
+		'screenshot',
+		'cookies',
+	],
+	scrapeMarkdown: [
+		'url',
+		'markdown',
+		'html',
 		'screenshot',
 		'browserRendering',
 		'timeout',
@@ -14,76 +30,134 @@ export const preparePageRequest: PreSendAction = async function (requestOptions)
 		'blockResources',
 		'waitForSelector',
 		'geoCode',
+		'saveResult',
+		'tokenCap',
 		'maxAge',
 		'maxRetries',
+		'cookies',
+	],
+	getScreenshot: [
+		'url',
+		'screenshot',
+		'html',
+		'markdown',
+		'browserRendering',
+		'timeout',
+		'waitForSelector',
+		'geoCode',
+		'saveResult',
+		'tokenCap',
+		'maxAge',
+		'maxRetries',
+		'cookies',
+	],
+	scrapeJson: [
+		'url',
 		'prompt',
 		'agent',
-	];
-	const qs: IDataObject = Object.fromEntries(
-		Object.entries(supplied).filter(([key, value]) => allowed.includes(key) && value !== undefined),
+		'html',
+		'browserRendering',
+		'timeout',
+		'warmStart',
+		'blockResources',
+		'waitForSelector',
+		'geoCode',
+		'saveResult',
+		'tokenCap',
+		'maxAge',
+		'maxRetries',
+		'screenshot',
+	],
+};
+
+// Percent-encodes a query component the way n8n serializes request query strings (RFC 3986).
+const encode = (value: string) =>
+	encodeURIComponent(value).replace(
+		/[!'()*]/g,
+		(character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
 	);
+
+export const preparePageRequest: PreSendAction = async function (requestOptions) {
+	const operation = this.getNodeParameter('operation') as string;
 	const fail = (message: string): never => {
 		throw new NodeOperationError(this.getNode(), message);
 	};
-	const integer = (name: string, minimum: number, maximum = Number.MAX_SAFE_INTEGER) => {
-		const value = qs[name];
+	const order = queryOrder[operation] ?? fail(`Unsupported operation: ${operation}`);
+	const supplied = (requestOptions.qs ?? {}) as IDataObject;
+	// Blank optional fields are unset: their default is sent or they are omitted.
+	const input = (name: string) => {
+		const value = supplied[name];
+		return value === undefined || value === null || String(value).trim() === '' ? undefined : value;
+	};
+	const text = (name: string) => {
+		const value = input(name);
+		return value === undefined ? undefined : String(value).trim();
+	};
+	const integer = <T>(
+		name: string,
+		value: T,
+		minimum: number,
+		maximum = Number.MAX_SAFE_INTEGER,
+	) => {
 		if (
 			value !== undefined &&
 			(!Number.isInteger(value) || Number(value) < minimum || Number(value) > maximum)
 		)
 			fail(`${name} must be an integer from ${minimum} to ${maximum}`);
+		return value;
 	};
+	const url = supplied.url;
 	try {
-		const url = new URL(String(qs.url));
-		if (!['http:', 'https:'].includes(url.protocol))
+		const parsed = new URL(String(url));
+		if (!['http:', 'https:'].includes(parsed.protocol))
 			fail('URL must be an absolute HTTP or HTTPS URL');
 	} catch {
 		fail('URL must be an absolute HTTP or HTTPS URL');
 	}
-	qs.timeout ??= 300;
-	qs.maxAge ??= 0;
-	qs.saveResult = true;
-	integer('timeout', 1, 330);
-	integer('maxAge', 0, 604800000);
-	integer('maxRetries', 0);
-	if (qs.browserRendering === 'none' || qs.browserRendering === 'auto') delete qs.browserRendering;
-	else if (qs.browserRendering === 'true' || qs.browserRendering === 'false')
-		qs.browserRendering = qs.browserRendering === 'true';
-	if (operation !== 'getScreenshot') {
-		qs.warmStart ??= false;
-		qs.blockResources ??= false;
-	} else {
-		delete qs.warmStart;
-		delete qs.blockResources;
-	}
-	for (const name of ['waitForSelector', 'geoCode']) {
-		if (qs[name] === undefined) continue;
-		qs[name] = String(qs[name]).trim();
-		if (!qs[name]) delete qs[name];
-	}
-	if (String(qs.waitForSelector ?? '').length > 500)
+	const timeout = integer('timeout', input('timeout') ?? 300, 1, 330);
+	const maxAge = integer('maxAge', input('maxAge') ?? 0, 0, 604800000);
+	const maxRetries = integer('maxRetries', input('maxRetries'), 0);
+	const tokenCap = integer('tokenCap', input('tokenCap'), 1);
+	let browserRendering = input('browserRendering');
+	if (browserRendering === 'none' || browserRendering === 'auto') browserRendering = undefined;
+	else if (browserRendering === 'true' || browserRendering === 'false')
+		browserRendering = browserRendering === 'true';
+	if (browserRendering !== undefined && typeof browserRendering !== 'boolean')
+		fail('Browser Rendering must be None, True, or False');
+	const waitForSelector = text('waitForSelector');
+	if (waitForSelector !== undefined && waitForSelector.length > 500)
 		fail('Wait for Selector must be at most 500 characters');
-	if (qs.geoCode !== undefined) {
-		if (!/^[a-z]{2}$/i.test(String(qs.geoCode))) fail('Geo Code must be a two-letter country code');
-		qs.geoCode = String(qs.geoCode).toLowerCase();
+	let geoCode = text('geoCode');
+	if (geoCode !== undefined) {
+		if (!/^[a-z]{2}$/i.test(geoCode)) fail('Geo Code must be a two-letter country code');
+		geoCode = geoCode.toLowerCase();
 	}
-	if (operation === 'scrapeJson') {
-		let prompt = this.getNodeParameter('prompt') as string;
-		if (!prompt.trim()) fail('Prompt must be a non-empty string');
-		const outputSchema = this.getNodeParameter('outputSchema', '') as string | IDataObject;
-		if (outputSchema) {
-			let schema: unknown;
-			try {
-				schema = typeof outputSchema === 'string' ? JSON.parse(outputSchema) : outputSchema;
-			} catch {
-				fail('Expected Output Schema must be valid JSON');
-			}
-			prompt += `\n\nJson Schema:\n${JSON.stringify(schema)}`;
-		}
-		qs.prompt = prompt;
-		qs.agent = 'general';
+	// A wait selector needs a rendered page, so it always sends browserRendering=true.
+	if (waitForSelector !== undefined) browserRendering = true;
+	const values: IDataObject = {
+		url,
+		browserRendering,
+		timeout,
+		warmStart: input('warmStart') ?? false,
+		blockResources: input('blockResources') ?? false,
+		waitForSelector,
+		geoCode,
+		saveResult: true,
+		tokenCap,
+		maxAge,
+		maxRetries,
+		cookies: text('cookies'),
+	};
+	if (operation === 'scrapeHtml') {
+		const screenshot = input('screenshot') ?? false;
+		if (typeof screenshot !== 'boolean') fail('Screenshot must be true or false');
+		Object.assign(values, { html: true, markdown: false, screenshot });
+		// Capturing a screenshot requires a browser.
+		if (screenshot) values.browserRendering = true;
+	} else if (operation === 'scrapeMarkdown') {
+		Object.assign(values, { markdown: true, html: false, screenshot: false });
 	} else if (operation === 'getScreenshot') {
-		const capture = String(qs.screenshot);
+		const capture = String(input('screenshot') ?? 'full');
 		const match = /^(\d{3,4})x(\d{3,4})(?:-(\d{2,3}))?$/.exec(capture);
 		if (
 			!['full', 'top'].includes(capture) &&
@@ -98,20 +172,39 @@ export const preparePageRequest: PreSendAction = async function (requestOptions)
 			)
 		)
 			fail('Screenshot must be full, top, or WIDTHxHEIGHT[-ZOOM] (100–3840 pixels, 25–300% zoom)');
-		qs.browserRendering = true;
+		Object.assign(values, {
+			screenshot: capture,
+			html: false,
+			markdown: false,
+			browserRendering: true,
+		});
+	} else {
+		let prompt = String(this.getNodeParameter('prompt') ?? '');
+		if (!prompt.trim()) fail('Prompt must be a non-empty string');
+		const outputSchema = this.getNodeParameter('outputSchema', '') as string | IDataObject;
+		if (outputSchema) {
+			let schema: unknown;
+			try {
+				schema = typeof outputSchema === 'string' ? JSON.parse(outputSchema) : outputSchema;
+			} catch {
+				fail('Expected Output Schema must be valid JSON');
+			}
+			prompt += `\n\nJson Schema:\n${JSON.stringify(schema)}`;
+		}
+		const screenshot = input('screenshot') ?? false;
+		if (typeof screenshot !== 'boolean') fail('Screenshot must be true or false');
+		Object.assign(values, { prompt, agent: 'general', html: input('html') ?? true, screenshot });
 	}
-	if (operation !== 'getScreenshot' && typeof qs.screenshot !== 'boolean')
-		fail('Screenshot must be true or false');
+	const qs: IDataObject = {};
+	for (const key of order) if (values[key] !== undefined) qs[key] = values[key];
 	requestOptions.timeout = (Number(qs.timeout) + 30) * 1000;
 	requestOptions.method = 'GET';
 	delete requestOptions.body;
-	const encoded = Object.entries(qs)
-		.map(
-			([key, value]) =>
-				`${encodeURIComponent(key)}=${encodeURIComponent(String(value)).replace(/%20/g, '+')}`,
-		)
+	const query = Object.entries(qs)
+		.map(([key, value]) => `${encode(key)}=${encode(String(value))}`)
 		.join('&');
-	if (operation === 'scrapeJson' && `https://api.mrscraper.com?${encoded}`.length > 8000) {
+	// Long JSON requests move url, prompt, and agent to a POST body; other fields stay in order.
+	if (operation === 'scrapeJson' && `https://api.mrscraper.com/?${query}`.length > 8000) {
 		requestOptions.method = 'POST';
 		requestOptions.body = { url: qs.url, prompt: qs.prompt, agent: qs.agent };
 		for (const key of ['url', 'prompt', 'agent']) delete qs[key];

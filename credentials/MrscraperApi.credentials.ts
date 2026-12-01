@@ -18,8 +18,7 @@ export class MrscraperApi implements ICredentialType {
 		{
 			displayName: 'API Token',
 			name: 'apiToken',
-			description:
-				'Your MrScraper API token, which you can copy from your account in the MrScraper app',
+			description: 'API key used to authenticate the request',
 			type: 'string',
 			typeOptions: { password: true },
 			required: true,

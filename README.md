@@ -8,15 +8,15 @@ Use the seven MrScraper services in n8n to retrieve page HTML, Markdown, screens
 
 Services share their upstream API with the MrScraper CLI and SDKs. This integration organizes them into n8n resources, stores authentication in credentials, and returns results as n8n items.
 
-| Resource    | Operation                           | Description                                                                                                                |
-| ----------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Scraper API | [Scrape HTML](#scrape-html)         | Retrieve the raw HTML of a page. Browser rendering is optional.                                                            |
-| Scraper API | [Scrape Markdown](#scrape-markdown) | Retrieve a page as clean Markdown. Browser rendering is optional.                                                          |
-| Scraper API | [Get Screenshot](#get-screenshot)   | Capture a Base64 PNG screenshot of the full page, first viewport, or custom viewport. Browser rendering is always enabled. |
-| Scraper API | [Scrape Brand](#scrape-brand)       | Extract a website's colors, typography, logos, and social links as JSON.                                                   |
-| Scraper API | [Scrape JSON](#scrape-json)         | Extract structured JSON from a page using a natural-language prompt and optional schema.                                   |
-| Discovery   | [Web Search](#web-search)           | Search the web and return ranked results with titles, URLs, descriptions, and sources.                                     |
-| Account     | [Get Status](#get-status)           | Return the raw account status API response without summarizing, redacting body fields, or adding calculated fields.        |
+| Resource    | Operation                           | Description                                                                                                                      |
+| ----------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Scraper API | [Scrape HTML](#scrape-html)         | Retrieve the raw HTML of a page. Browser rendering is optional.                                                                  |
+| Scraper API | [Scrape Markdown](#scrape-markdown) | Retrieve a page as clean Markdown. Browser rendering is optional.                                                                |
+| Scraper API | [Get Screenshot](#get-screenshot)   | Capture a base64 PNG screenshot of the full page, the first viewport, or a custom viewport. Browser rendering is always enabled. |
+| Scraper API | [Scrape Brand](#scrape-brand)       | Extract a website's colors, typography, logos, and social links as JSON.                                                         |
+| Scraper API | [Scrape JSON](#scrape-json)         | Extract structured JSON from a page using a natural-language prompt.                                                             |
+| Discovery   | [Web Search](#web-search)           | Search the web and return ranked results with titles, URLs, descriptions, and sources.                                           |
+| Account     | [Get Status](#get-status)           | Return the raw account status API response without summarizing, redacting body fields, or adding calculated fields.              |
 
 ## Installation
 
@@ -49,23 +49,34 @@ Scrape HTML, Scrape Markdown, Get Screenshot, and Scrape JSON share the followin
 
 ### Main configuration
 
-| Field    | HTTP field | Type   | Default        | Description                                                                                     |
-| -------- | ---------- | ------ | -------------- | ----------------------------------------------------------------------------------------------- |
-| URL      | `url`      | String | Required       | Absolute HTTP or HTTPS URL of the page to process.                                              |
-| Geo Code | `geoCode`  | String | Blank; omitted | Two-letter country code to load the page from, sent in lowercase. For example, `ID` sends `id`. |
+| Field    | HTTP field | Type   | Default  | Description                                                       |
+| -------- | ---------- | ------ | -------- | ----------------------------------------------------------------- |
+| URL      | `url`      | String | Required | Absolute HTTP or HTTPS URL of the page to process.                |
+| Geo Code | `geoCode`  | String | Omitted  | Two-letter country code to load the page from, sent in lowercase. |
 
-**Geo Code is a regular field outside Options.** Leaving it blank uses the API's default location. The default location is the United States.
+**Geo Code is a regular field outside Options.** For example, `ID` sends `id`. Leaving it blank uses the API's default location, which is the United States.
 
 ### Options
 
 Add these through **Options > Add Option**:
 
-| Field             | HTTP field        | Type    | Default sent | Description                                                                                                                                                                                                            |
-| ----------------- | ----------------- | ------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Timeout           | `timeout`         | Integer | `300`        | Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional seconds.                                                                                                                  |
-| Wait for Selector | `waitForSelector` | String  | Omitted      | CSS selector or text to wait for before returning the result, up to 500 characters.                                                                                                                                    |
-| Max Age           | `maxAge`          | Integer | `0`          | Return a cached result of the same request when it is newer than this age in milliseconds. Maximum 604800000 (seven days). Zero requests a fresh scrape. A cached result costs the same tokens as the original scrape. |
-| Max Retries       | `maxRetries`      | Integer | Omitted      | Maximum retries, as a nonnegative integer. Omit for no limit; zero disables retries. Adding the option inserts `3`, which you can change.                                                                              |
+| Field             | HTTP field        | Type    | Default sent | Operations                                   | Description                                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ----------------- | ------- | ------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Timeout           | `timeout`         | Integer | `300`        | All four                                     | Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages.                                                                                                                                                                                                                                   |
+| Wait for Selector | `waitForSelector` | String  | Omitted      | All four                                     | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true.                                                                                                             |
+| Max Age           | `maxAge`          | Integer | `0`          | All four                                     | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape.                                                                                                                                                               |
+| Max Retries       | `maxRetries`      | Integer | Omitted      | All four                                     | Maximum number of retries, as a non-negative integer. Omit this parameter for no limit.                                                                                                                                                                                                                                                                 |
+| Token Cap         | `tokenCap`        | Integer | Omitted      | All four                                     | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit.                                                                                                                                                        |
+| Cookies           | `cookies`         | String  | Omitted      | Scrape HTML, Scrape Markdown, Get Screenshot | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
+
+In this node:
+
+- **Timeout** accepts 1 to 330 seconds. The HTTP request allows 30 additional seconds, so a value of `120` gives the transport 150 seconds.
+- **Wait for Selector** accepts up to 500 characters. Leave it blank to omit it.
+- **Max Age** accepts 0 to 604800000 milliseconds (seven days). For example, `86400000` accepts results up to one day old.
+- **Max Retries** is omitted until you add the option. Adding it inserts `3`, which you can change; `0` disables retries. Remove the option for no limit.
+- **Token Cap** is omitted until you add the option. It accepts a whole number of at least 1. Adding it inserts `20`, which you can change. Remove the option for no limit.
+- **Cookies** is masked in the editor. The node trims the value, omits it when blank, and sends it as the last query field. n8n URL-encodes it, so `cookie_name=value` is sent as `cookies=cookie_name%3Dvalue`. Unlike the API token, which stays in the credential, a Cookies value is saved with the workflow and appears in execution data, so supply it through an expression that reads it from a secured source.
 
 Every page request sends `saveResult=true`, so results are always saved to the dashboard. There is no Save Result toggle.
 
@@ -73,11 +84,13 @@ Every page request sends `saveResult=true`, so results are always saved to the d
 
 HTML, Markdown, and JSON extraction also support these controls:
 
-| Field             | Location           | HTTP field         | Type                | Default | Description                                                                                                                                                        |
-| ----------------- | ------------------ | ------------------ | ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Browser Rendering | Main configuration | `browserRendering` | True / False / None | None    | True always loads the page in a browser; False never does. None omits the parameter, allowing the API to try without a browser first and switch to one if blocked. |
-| Warm Start        | Main configuration | `warmStart`        | Boolean             | `false` | Open the site's home page first to warm the session before loading the target URL.                                                                                 |
-| Block Resources   | Options            | `blockResources`   | Boolean             | `false` | Block images, fonts, and stylesheets while loading the page.                                                                                                       |
+| Field             | Location           | HTTP field         | Type                | Default        | Description                                                                                                                                                                                      |
+| ----------------- | ------------------ | ------------------ | ------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Browser Rendering | Main configuration | `browserRendering` | True / False / None | None (omitted) | Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true. |
+| Warm Start        | Main configuration | `warmStart`        | Boolean             | `false`        | Warm up session before going directly to the target URL.                                                                                                                                         |
+| Block Resources   | Options            | `blockResources`   | Boolean             | `false`        | Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth usage.                                                                                               |
+
+Browser Rendering **None** omits `browserRendering` from the request. Setting **Wait for Selector**, or turning on **Screenshot** in Scrape HTML, sends `browserRendering=true` even when Browser Rendering is False or None.
 
 Get Screenshot always sends `browserRendering=true` and has no Browser Rendering, Warm Start, or Block Resources input.
 
@@ -93,20 +106,22 @@ Retrieve the raw HTML of a page. Browser rendering is optional.
 
 Fields marked **Main configuration** appear directly in the node. Fields marked **Options** are added through **Options > Add Option**. Defaults describe what this n8n node sends.
 
-| Field             | Location           | HTTP field         | Type                | Default                 | Description                                                                                                                                                                                                                                                    |
-| ----------------- | ------------------ | ------------------ | ------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| URL               | Main configuration | `url`              | String              | Required                | Absolute HTTP or HTTPS URL of the page to process, such as `https://example.com`.                                                                                                                                                                              |
-| Browser Rendering | Main configuration | `browserRendering` | True / False / None | None                    | Whether to load the page in a browser: True always does and False never does. None leaves the HTTP field out, so the API loads the page without a browser first and switches to a browser if the request is blocked.                                           |
-| Warm Start        | Main configuration | `warmStart`        | Boolean toggle      | Off (`false`)           | Whether to open the site’s home page first to warm the session before loading the target URL.                                                                                                                                                                  |
-| Geo Code          | Main configuration | `geoCode`          | String              | Blank; omitted          | Two-letter country code to load the page from, sent in lowercase. For example, `US`, `GB`, or `ID` becomes `us`, `gb`, or `id`. Leave blank to use the API default location.                                                                                   |
-| Block Resources   | Options            | `blockResources`   | Boolean toggle      | Off (`false`)           | Whether to block images, fonts, and stylesheets while loading the page. This can affect the appearance of captured screenshots.                                                                                                                                |
-| Timeout           | Options            | `timeout`          | Integer             | `300` seconds           | Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional seconds: a value of `120` gives the transport 150 seconds.                                                                                                        |
-| Wait for Selector | Options            | `waitForSelector`  | String              | Blank; omitted          | CSS selector or text to wait for on the page before returning the result, up to 500 characters. For example, `.product-list` waits for the product list. Leave blank to omit it.                                                                               |
-| Max Age           | Options            | `maxAge`           | Integer             | `0` milliseconds        | Return a cached result of the same request when it is newer than this age. Range: 0–604800000 milliseconds (seven days). `0` always scrapes fresh; `86400000` accepts results up to one day old. A cached result costs the same tokens as the original scrape. |
-| Max Retries       | Options            | `maxRetries`       | Integer             | Omitted; `3` when added | Maximum retries, as a nonnegative integer. Leave the option absent for no limit. Adding it inserts `3`; change that value as needed. `0` disables retries.                                                                                                     |
-| Screenshot        | Options            | `screenshot`       | Boolean toggle      | Off (`false`)           | Whether to include a Base64 screenshot in the response. On sends `true`; off sends `false`. This is a toggle, not a screenshot-area input. Browser Rendering follows its selected setting.                                                                     |
+| Field             | Location           | HTTP field         | Type                | Default                  | Description                                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ------------------ | ------------------ | ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| URL               | Main configuration | `url`              | String              | Required                 | Absolute HTTP or HTTPS URL of the page to process.                                                                                                                                                                                                                                                                                                     |
+| Browser Rendering | Main configuration | `browserRendering` | True / False / None | None (omitted)           | Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true.                                                                                                                                                       |
+| Timeout           | Options            | `timeout`          | Integer             | `300`                    | Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages.                                                                                                                                                                                                                                   |
+| Warm Start        | Main configuration | `warmStart`        | Boolean             | `false`                  | Warm up session before going directly to the target URL.                                                                                                                                                                                                                                                                                               |
+| Block Resources   | Options            | `blockResources`   | Boolean             | `false`                  | Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth usage.                                                                                                                                                                                                                                                     |
+| Wait for Selector | Options            | `waitForSelector`  | String              | Omitted                  | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true.                                                                                                             |
+| Geo Code          | Main configuration | `geoCode`          | String              | Omitted                  | Two-letter country code to load the page from, sent in lowercase.                                                                                                                                                                                                                                                                                      |
+| Max Age           | Options            | `maxAge`           | Integer             | `0`                      | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape.                                                                                                                                                               |
+| Max Retries       | Options            | `maxRetries`       | Integer             | Omitted; `3` when added  | Maximum number of retries, as a non-negative integer. Omit this parameter for no limit.                                                                                                                                                                                                                                                                 |
+| Screenshot        | Options            | `screenshot`       | Boolean             | `false`                  | Capture a screenshot too (forces browser rendering). Set to true to include a screenshot, or false (default) for none.                                                                                                                                                                                                                                 |
+| Token Cap         | Options            | `tokenCap`         | Integer             | Omitted; `20` when added | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit.                                                                                                                                                        |
+| Cookies           | Options            | `cookies`          | String              | Omitted                  | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
 
-The request uses GET with `html=true`, `markdown=false`, and `saveResult=true`. Browser Rendering follows your selected True, False, or None value.
+The request uses GET with these query fields, in this order: `url`, `html=true`, `markdown=false`, `browserRendering`, `timeout`, `warmStart`, `blockResources`, `waitForSelector`, `geoCode`, `saveResult=true`, `tokenCap`, `maxAge`, `maxRetries`, `screenshot`, and `cookies`. Browser Rendering, Wait for Selector, Geo Code, Token Cap, Max Retries, and Cookies are sent only when set. Screenshot is always sent as `true` or `false`; `true` also sends `browserRendering=true`.
 
 **Example configuration**
 
@@ -117,7 +132,14 @@ The request uses GET with `html=true`, `markdown=false`, and `saveResult=true`. 
 | Warm Start                  | On                    |
 | Options > Wait for Selector | `body`                |
 | Options > Timeout           | `120`                 |
-| Options > Max Retries       | `0`                   |
+| Options > Token Cap         | `20`                  |
+| Options > Cookies           | `cookie_name=value`   |
+
+**Request**
+
+```text
+GET https://api.mrscraper.com/?url=https%3A%2F%2Fexample.com&html=true&markdown=false&browserRendering=true&timeout=120&warmStart=true&blockResources=false&waitForSelector=body&saveResult=true&tokenCap=20&maxAge=0&screenshot=false&cookies=cookie_name%3Dvalue
+```
 
 **Output**
 
@@ -129,7 +151,7 @@ The node wraps the response body in `html`:
 }
 ```
 
-Use `{{ $json.html }}` in a following node, or connect an **HTML** node to extract elements. When requesting a screenshot, inspect the output first: this operation reads the response as text and places the complete body in `html`, including a JSON response returned by the API.
+Use `{{ $json.html }}` in a following node, or connect an **HTML** node to extract elements. With **Screenshot** on, the API returns JSON containing `html` and a base64 `screenshot`, and the node places that JSON text in `html`. Read the parts with `{{ JSON.parse($json.html).html }}` and `{{ JSON.parse($json.html).screenshot }}`.
 
 ### Scrape Markdown
 
@@ -139,22 +161,37 @@ Retrieve a page as clean Markdown. Browser rendering is optional.
 
 Fields marked **Main configuration** appear directly in the node. Fields marked **Options** are added through **Options > Add Option**. Defaults describe what this n8n node sends.
 
-| Field             | Location           | HTTP field         | Type                | Default                 | Description                                                                                                                                                                                                                                                    |
-| ----------------- | ------------------ | ------------------ | ------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| URL               | Main configuration | `url`              | String              | Required                | Absolute HTTP or HTTPS URL of the page to process, such as `https://example.com`.                                                                                                                                                                              |
-| Browser Rendering | Main configuration | `browserRendering` | True / False / None | None                    | Whether to load the page in a browser: True always does and False never does. None leaves the HTTP field out, so the API loads the page without a browser first and switches to a browser if the request is blocked.                                           |
-| Warm Start        | Main configuration | `warmStart`        | Boolean toggle      | Off (`false`)           | Whether to open the site’s home page first to warm the session before loading the target URL.                                                                                                                                                                  |
-| Geo Code          | Main configuration | `geoCode`          | String              | Blank; omitted          | Two-letter country code to load the page from, sent in lowercase. For example, `US`, `GB`, or `ID` becomes `us`, `gb`, or `id`. Leave blank to use the API default location.                                                                                   |
-| Block Resources   | Options            | `blockResources`   | Boolean toggle      | Off (`false`)           | Whether to block images, fonts, and stylesheets while loading the page. This can affect the appearance of captured screenshots.                                                                                                                                |
-| Timeout           | Options            | `timeout`          | Integer             | `300` seconds           | Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional seconds: a value of `120` gives the transport 150 seconds.                                                                                                        |
-| Wait for Selector | Options            | `waitForSelector`  | String              | Blank; omitted          | CSS selector or text to wait for on the page before returning the result, up to 500 characters. For example, `.product-list` waits for the product list. Leave blank to omit it.                                                                               |
-| Max Age           | Options            | `maxAge`           | Integer             | `0` milliseconds        | Return a cached result of the same request when it is newer than this age. Range: 0–604800000 milliseconds (seven days). `0` always scrapes fresh; `86400000` accepts results up to one day old. A cached result costs the same tokens as the original scrape. |
-| Max Retries       | Options            | `maxRetries`       | Integer             | Omitted; `3` when added | Maximum retries, as a nonnegative integer. Leave the option absent for no limit. Adding it inserts `3`; change that value as needed. `0` disables retries.                                                                                                     |
-| Screenshot        | Options            | `screenshot`       | Boolean toggle      | Off (`false`)           | Whether to include a Base64 screenshot in the response. On sends `true`; off sends `false`. This is a toggle, not a screenshot-area input. Browser Rendering follows its selected setting.                                                                     |
+| Field             | Location           | HTTP field         | Type                | Default                  | Description                                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ------------------ | ------------------ | ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| URL               | Main configuration | `url`              | String              | Required                 | Absolute HTTP or HTTPS URL of the page to process.                                                                                                                                                                                                                                                                                                     |
+| Browser Rendering | Main configuration | `browserRendering` | True / False / None | None (omitted)           | Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true.                                                                                                                                                       |
+| Timeout           | Options            | `timeout`          | Integer             | `300`                    | Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages.                                                                                                                                                                                                                                   |
+| Warm Start        | Main configuration | `warmStart`        | Boolean             | `false`                  | Warm up session before going directly to the target URL.                                                                                                                                                                                                                                                                                               |
+| Block Resources   | Options            | `blockResources`   | Boolean             | `false`                  | Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth usage.                                                                                                                                                                                                                                                     |
+| Wait for Selector | Options            | `waitForSelector`  | String              | Omitted                  | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true.                                                                                                             |
+| Geo Code          | Main configuration | `geoCode`          | String              | Omitted                  | Two-letter country code to load the page from, sent in lowercase.                                                                                                                                                                                                                                                                                      |
+| Max Age           | Options            | `maxAge`           | Integer             | `0`                      | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape.                                                                                                                                                               |
+| Max Retries       | Options            | `maxRetries`       | Integer             | Omitted; `3` when added  | Maximum number of retries, as a non-negative integer. Omit this parameter for no limit.                                                                                                                                                                                                                                                                 |
+| Token Cap         | Options            | `tokenCap`         | Integer             | Omitted; `20` when added | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit.                                                                                                                                                        |
+| Cookies           | Options            | `cookies`          | String              | Omitted                  | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
 
-The request uses GET with `markdown=true`, `html=false`, and `saveResult=true`.
+The request uses GET with these query fields, in this order: `url`, `markdown=true`, `html=false`, `screenshot=false`, `browserRendering`, `timeout`, `warmStart`, `blockResources`, `waitForSelector`, `geoCode`, `saveResult=true`, `tokenCap`, `maxAge`, `maxRetries`, and `cookies`. Browser Rendering, Wait for Selector, Geo Code, Token Cap, Max Retries, and Cookies are sent only when set.
 
-**Example:** choose **Scrape Markdown**, enter `https://example.com`, turn **Warm Start** on, and add **Options > Max Age** with `86400000` to accept a cached result up to one day old.
+**Example configuration**
+
+| Field               | Value                 |
+| ------------------- | --------------------- |
+| URL                 | `https://example.com` |
+| Warm Start          | On                    |
+| Options > Max Age   | `86400000`            |
+| Options > Token Cap | `20`                  |
+| Options > Cookies   | `cookie_name=value`   |
+
+**Request**
+
+```text
+GET https://api.mrscraper.com/?url=https%3A%2F%2Fexample.com&markdown=true&html=false&screenshot=false&timeout=300&warmStart=true&blockResources=false&saveResult=true&tokenCap=20&maxAge=86400000&cookies=cookie_name%3Dvalue
+```
 
 **Output**
 
@@ -164,25 +201,27 @@ The request uses GET with `markdown=true`, `html=false`, and `saveResult=true`.
 }
 ```
 
-Use `{{ $json.markdown }}` in a following node. The complete upstream body is read as text; inspect it before mapping fields when requesting a screenshot.
+Use `{{ $json.markdown }}` in a following node.
 
 ### Get Screenshot
 
-Capture a Base64 PNG screenshot of the full page, first viewport, or custom viewport. Browser rendering is always enabled.
+Capture a base64 PNG screenshot of the full page, the first viewport, or a custom viewport. Browser rendering is always enabled.
 
 **Configuration details**
 
 Fields marked **Main configuration** appear directly in the node. Fields marked **Options** are added through **Options > Add Option**. Defaults describe what this n8n node sends.
 
-| Field             | Location           | HTTP field        | Type    | Default                 | Description                                                                                                                                                                                                                                                    |
-| ----------------- | ------------------ | ----------------- | ------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| URL               | Main configuration | `url`             | String  | Required                | Absolute HTTP or HTTPS URL of the page to process, such as `https://example.com`.                                                                                                                                                                              |
-| Screenshot Mode   | Main configuration | `screenshot`      | String  | `full`                  | Area to capture: `full` for the entire scroll height, `top` for the first viewport, or `WIDTHxHEIGHT[-ZOOM]`. Width and height must be 100–3840 pixels; optional zoom must be 25–300 percent, default 100. Examples: `1280x800`, `1920x1080-75`.               |
-| Geo Code          | Main configuration | `geoCode`         | String  | Blank; omitted          | Two-letter country code to load the page from, sent in lowercase. For example, `US`, `GB`, or `ID` becomes `us`, `gb`, or `id`. Leave blank to use the API default location.                                                                                   |
-| Timeout           | Options            | `timeout`         | Integer | `300` seconds           | Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional seconds: a value of `120` gives the transport 150 seconds.                                                                                                        |
-| Wait for Selector | Options            | `waitForSelector` | String  | Blank; omitted          | CSS selector or text to wait for on the page before returning the result, up to 500 characters. For example, `.product-list` waits for the product list. Leave blank to omit it.                                                                               |
-| Max Age           | Options            | `maxAge`          | Integer | `0` milliseconds        | Return a cached result of the same request when it is newer than this age. Range: 0–604800000 milliseconds (seven days). `0` always scrapes fresh; `86400000` accepts results up to one day old. A cached result costs the same tokens as the original scrape. |
-| Max Retries       | Options            | `maxRetries`      | Integer | Omitted; `3` when added | Maximum retries, as a nonnegative integer. Leave the option absent for no limit. Adding it inserts `3`; change that value as needed. `0` disables retries.                                                                                                     |
+| Field             | Location           | HTTP field        | Type    | Default                  | Description                                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ------------------ | ----------------- | ------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| URL               | Main configuration | `url`             | String  | Required                 | Absolute HTTP or HTTPS URL of the page to process.                                                                                                                                                                                                                                                                                                     |
+| Screenshot Mode   | Main configuration | `screenshot`      | String  | `full`                   | full (default) captures the entire scroll height, top captures the first viewport, or a custom size WIDTHxHEIGHT with optional -ZOOM, e.g. 1280x800 or 1920x1080-75. Width/height 100 to 3840, zoom 25 to 300.                                                                                                                                         |
+| Timeout           | Options            | `timeout`         | Integer | `300`                    | Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages.                                                                                                                                                                                                                                   |
+| Wait for Selector | Options            | `waitForSelector` | String  | Omitted                  | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true.                                                                                                             |
+| Geo Code          | Main configuration | `geoCode`         | String  | Omitted                  | Two-letter country code to load the page from, sent in lowercase.                                                                                                                                                                                                                                                                                      |
+| Max Age           | Options            | `maxAge`          | Integer | `0`                      | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape.                                                                                                                                                               |
+| Max Retries       | Options            | `maxRetries`      | Integer | Omitted; `3` when added  | Maximum number of retries, as a non-negative integer. Omit this parameter for no limit.                                                                                                                                                                                                                                                                 |
+| Token Cap         | Options            | `tokenCap`        | Integer | Omitted; `20` when added | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit.                                                                                                                                                        |
+| Cookies           | Options            | `cookies`         | String  | Omitted                  | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
 
 | Screenshot Mode | Meaning                                                                   |
 | --------------- | ------------------------------------------------------------------------- |
@@ -191,9 +230,23 @@ Fields marked **Main configuration** appear directly in the node. Fields marked 
 | `1280x800`      | Capture a custom viewport. Width and height must each be 100–3840 pixels. |
 | `1920x1080-75`  | Capture a custom viewport with zoom. Zoom must be 25–300 percent.         |
 
-The request uses GET with `screenshot=<mode>`, `browserRendering=true`, `html=false`, `markdown=false`, and `saveResult=true`. The API can still include HTML in its response.
+A blank Screenshot Mode sends `full`. The request uses GET with these query fields, in this order: `url`, `screenshot`, `html=false`, `markdown=false`, `browserRendering=true`, `timeout`, `waitForSelector`, `geoCode`, `saveResult=true`, `tokenCap`, `maxAge`, `maxRetries`, and `cookies`. Wait for Selector, Geo Code, Token Cap, Max Retries, and Cookies are sent only when set. The API can still include HTML in its response.
 
-**Example:** choose **Get Screenshot**, set **URL** to `https://example.com`, set **Screenshot Mode** to `top`, and add **Options > Timeout** with `120`.
+**Example configuration**
+
+| Field               | Value                 |
+| ------------------- | --------------------- |
+| URL                 | `https://example.com` |
+| Screenshot Mode     | `top`                 |
+| Options > Timeout   | `120`                 |
+| Options > Token Cap | `20`                  |
+| Options > Cookies   | `cookie_name=value`   |
+
+**Request**
+
+```text
+GET https://api.mrscraper.com/?url=https%3A%2F%2Fexample.com&screenshot=top&html=false&markdown=false&browserRendering=true&timeout=120&saveResult=true&tokenCap=20&maxAge=0&cookies=cookie_name%3Dvalue
+```
 
 **Output**
 
@@ -204,7 +257,7 @@ The request uses GET with `screenshot=<mode>`, `browserRendering=true`, `html=fa
 }
 ```
 
-Read `{{ $json.screenshot }}`. This is Base64 text, not an n8n binary attachment; convert it before passing it to a node that requires a file.
+Read `{{ $json.screenshot }}`. This is base64 text, not an n8n binary attachment; convert it before passing it to a node that requires a file.
 
 ### Scrape Brand
 
@@ -249,39 +302,47 @@ Use `{{ $json.data.brand }}` for brand details and `{{ $json.data.job_id }}` for
 
 ### Scrape JSON
 
-Extract structured JSON from a page using a natural-language prompt. Append a JSON schema to shape the output.
+Extract structured JSON from a page using a natural-language prompt.
 
 **Configuration details**
 
 Fields marked **Main configuration** appear directly in the node. Fields marked **Options** are added through **Options > Add Option**. Defaults describe what this n8n node sends.
 
-| Field                  | Location           | HTTP field           | Type                | Default                                     | Description                                                                                                                                                                                                                                                    |
-| ---------------------- | ------------------ | -------------------- | ------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| URL                    | Main configuration | `url`                | String              | Required                                    | Absolute HTTP or HTTPS URL of the page to process, such as `https://example.com`.                                                                                                                                                                              |
-| Prompt                 | Main configuration | `prompt`             | String              | `Extract all data as complete as possible.` | Non-empty instructions describing the data to extract. For example, `Extract the product name, price, and availability.` The result follows the requested data and schema.                                                                                     |
-| Expected Output Schema | Main configuration | Appended to `prompt` | JSON                | Empty                                       | Optional valid JSON describing the expected output. The node appends `Json Schema:` and the serialized schema to Prompt; it does not send a separate schema parameter. Invalid JSON fails before the request.                                                  |
-| Browser Rendering      | Main configuration | `browserRendering`   | True / False / None | None                                        | Whether to load the page in a browser: True always does and False never does. None leaves the HTTP field out, so the API loads the page without a browser first and switches to a browser if the request is blocked.                                           |
-| Warm Start             | Main configuration | `warmStart`          | Boolean toggle      | Off (`false`)                               | Whether to open the site’s home page first to warm the session before loading the target URL.                                                                                                                                                                  |
-| Geo Code               | Main configuration | `geoCode`            | String              | Blank; omitted                              | Two-letter country code to load the page from, sent in lowercase. For example, `US`, `GB`, or `ID` becomes `us`, `gb`, or `id`. Leave blank to use the API default location.                                                                                   |
-| Block Resources        | Options            | `blockResources`     | Boolean toggle      | Off (`false`)                               | Whether to block images, fonts, and stylesheets while loading the page. This can affect the appearance of captured screenshots.                                                                                                                                |
-| Timeout                | Options            | `timeout`            | Integer             | `300` seconds                               | Maximum seconds to wait for the scrape, from 1 to 330. The HTTP request allows 30 additional seconds: a value of `120` gives the transport 150 seconds.                                                                                                        |
-| Wait for Selector      | Options            | `waitForSelector`    | String              | Blank; omitted                              | CSS selector or text to wait for on the page before returning the result, up to 500 characters. For example, `.product-list` waits for the product list. Leave blank to omit it.                                                                               |
-| Max Age                | Options            | `maxAge`             | Integer             | `0` milliseconds                            | Return a cached result of the same request when it is newer than this age. Range: 0–604800000 milliseconds (seven days). `0` always scrapes fresh; `86400000` accepts results up to one day old. A cached result costs the same tokens as the original scrape. |
-| Max Retries            | Options            | `maxRetries`         | Integer             | Omitted; `3` when added                     | Maximum retries, as a nonnegative integer. Leave the option absent for no limit. Adding it inserts `3`; change that value as needed. `0` disables retries.                                                                                                     |
-| Return HTML            | Options            | `html`               | Boolean toggle      | On (`true`)                                 | Whether to include the page HTML alongside extracted JSON. Turn off to send `false` when only extracted data is needed.                                                                                                                                        |
-| Screenshot             | Options            | `screenshot`         | Boolean toggle      | Off (`false`)                               | Whether to include a Base64 screenshot in the response. On sends `true`; off sends `false`. This is a toggle, not a screenshot-area input. Browser Rendering follows its selected setting.                                                                     |
+| Field             | Location           | HTTP field         | Type                | Default                                     | Description                                                                                                                                                                                                                                |
+| ----------------- | ------------------ | ------------------ | ------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| URL               | Main configuration | `url`              | String              | Required                                    | Absolute HTTP or HTTPS URL of the page to process.                                                                                                                                                                                         |
+| Prompt            | Main configuration | `prompt`           | String              | `Extract all data as complete as possible.` | Describe the data shape you want back (e.g. fields like title, price, rating). This prompt only parses the scraped content. It cannot instruct the scraper flow itself.                                                                    |
+| Return HTML       | Options            | `html`             | Boolean             | `true`                                      | Whether to include the page HTML in the response.                                                                                                                                                                                          |
+| Browser Rendering | Main configuration | `browserRendering` | True / False / None | None (omitted)                              | Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true.                                           |
+| Timeout           | Options            | `timeout`          | Integer             | `300`                                       | Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages.                                                                                                                       |
+| Warm Start        | Main configuration | `warmStart`        | Boolean             | `false`                                     | Warm up session before going directly to the target URL.                                                                                                                                                                                   |
+| Block Resources   | Options            | `blockResources`   | Boolean             | `false`                                     | Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth usage.                                                                                                                                         |
+| Wait for Selector | Options            | `waitForSelector`  | String              | Omitted                                     | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true. |
+| Geo Code          | Main configuration | `geoCode`          | String              | Omitted                                     | Two-letter country code to load the page from, sent in lowercase.                                                                                                                                                                          |
+| Max Age           | Options            | `maxAge`           | Integer             | `0`                                         | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape.                                                   |
+| Max Retries       | Options            | `maxRetries`       | Integer             | Omitted; `3` when added                     | Maximum number of retries, as a non-negative integer. Omit this parameter for no limit.                                                                                                                                                     |
+| Screenshot        | Options            | `screenshot`       | Boolean             | `false`                                     | Whether to include a base64 screenshot in the response.                                                                                                                                                                                    |
+| Token Cap         | Options            | `tokenCap`         | Integer             | Omitted; `20` when added                    | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit.                                            |
 
-The request sends `agent=general` and `saveResult=true`. It uses GET unless the encoded URL exceeds 8,000 characters, when it switches to POST with only `url`, `prompt`, and `agent` in the body. Page controls remain in the query.
+Prompt must not be empty. The node also offers **Expected Output Schema** in the main configuration: optional valid JSON describing the expected output. The node appends `Json Schema:` and the serialized schema to Prompt; it does not send a separate schema parameter, and invalid JSON fails before the request.
+
+The request uses GET with these query fields, in this order: `url`, `prompt`, `agent=general`, `html`, `browserRendering`, `timeout`, `warmStart`, `blockResources`, `waitForSelector`, `geoCode`, `saveResult=true`, `tokenCap`, `maxAge`, `maxRetries`, and `screenshot`. Browser Rendering, Wait for Selector, Geo Code, Token Cap, and Max Retries are sent only when set; Screenshot does not change Browser Rendering. When the encoded GET URL exceeds 8,000 characters, the node switches to POST with only `url`, `prompt`, and `agent` in a JSON body; every other field, including `tokenCap`, stays in the query string in the same order.
 
 **Example configuration**
 
-| Field                  | Value                                                                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| URL                    | `https://example.com`                                                                                                                        |
-| Prompt                 | `Extract the first two items with title and price.`                                                                                          |
-| Expected Output Schema | `{"type":"array","items":{"type":"object","properties":{"title":{"type":"string"},"price":{"type":"string"}},"required":["title","price"]}}` |
-| Browser Rendering      | True                                                                                                                                         |
-| Options > Return HTML  | Off                                                                                                                                          |
+| Field                 | Value                                               |
+| --------------------- | --------------------------------------------------- |
+| URL                   | `https://example.com`                               |
+| Prompt                | `Extract the first two items with title and price.` |
+| Browser Rendering     | True                                                |
+| Options > Return HTML | Off                                                 |
+| Options > Token Cap   | `20`                                                |
+
+**Request**
+
+```text
+GET https://api.mrscraper.com/?url=https%3A%2F%2Fexample.com&prompt=Extract%20the%20first%20two%20items%20with%20title%20and%20price.&agent=general&html=false&browserRendering=true&timeout=300&warmStart=false&blockResources=false&saveResult=true&tokenCap=20&maxAge=0&screenshot=false
+```
 
 **Output**
 
@@ -311,15 +372,21 @@ Search the web and return ranked results with titles, URLs, descriptions, and so
 
 Select **Resource > Discovery** and **Operation > Web Search**.
 
-| Field             | HTTP field   | Type    | Default        | Description                                                        |
-| ----------------- | ------------ | ------- | -------------- | ------------------------------------------------------------------ |
-| Search Query      | `query`      | String  | Required       | Search text, trimmed before sending, containing 1–1000 characters. |
-| Country           | `country`    | String  | Blank; omitted | Two-letter country code to search from, sent in lowercase.         |
-| Number of Results | `numResults` | Integer | `10`           | Request 10–100 results. Fewer results may be returned.             |
+| Field             | HTTP field   | Type    | Default  | Description                                                                                       |
+| ----------------- | ------------ | ------- | -------- | ------------------------------------------------------------------------------------------------- |
+| Search Query      | `query`      | String  | Required | Search query text, trimmed before sending, containing 1 to 1000 characters.                       |
+| Country           | `country`    | String  | Omitted  | Two-letter country code to search from, sent in lowercase.                                        |
+| Number of Results | `numResults` | Integer | `10`     | Number of search results to request, as an integer from 10 to 100. Fewer results may be returned. |
 
-The request uses GET `https://api.mrscraper.com/` with fixed `action=websearch`. Country is omitted when blank; the API default is the United States. The transport timeout is fixed at 120 seconds.
+The request uses GET `https://api.mrscraper.com/` with these query fields, in this order: `action=websearch`, `query`, `country`, and `numResults`. Country is omitted when blank; the API default is the United States. The transport timeout is fixed at 120 seconds.
 
 **Example:** set **Search Query** to `site:example.com documentation`, **Country** to `id`, and **Number of Results** to `20`.
+
+**Request**
+
+```text
+GET https://api.mrscraper.com/?action=websearch&query=site%3Aexample.com%20documentation&country=id&numResults=20
+```
 
 **Output**
 
@@ -350,7 +417,7 @@ Return the raw account status API response without summarizing, redacting body f
 
 Select **Resource > Account** and **Operation > Get Status**, choose your credential, and execute. There are no operation-specific input fields.
 
-The request uses GET `https://api.app.mrscraper.com/api/v1/subscription-accounts`.
+The request uses GET `https://api.app.mrscraper.com/api/v1/subscription-accounts`. The transport timeout is fixed at 600 seconds.
 
 **Output**
 
@@ -404,28 +471,20 @@ return $input.all().map((item, index) => ({
 
 ## Errors and troubleshooting
 
-HTTP and network failures appear as node execution errors. Input validation rejects invalid URLs, page limits, screenshot viewport formats, search inputs, and JSON schemas before sending the affected request. Inspect API response fields such as `success`, `status`, and `error` for service-level results.
+HTTP and network failures appear as node execution errors. Input validation rejects invalid URLs, page limits, Token Cap values, screenshot viewport formats, search inputs, and JSON schemas before sending the affected request. Inspect API response fields such as `success`, `status`, and `error` for service-level results.
 
-| Symptom                                      | What to check                                                                                                               |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Authentication fails                         | Check the token in the selected MrScraper API credential.                                                                   |
-| Dynamic content is missing                   | Set Browser Rendering to True and add Wait for Selector if needed.                                                          |
-| A scrape takes too long                      | Set Timeout up to 330 seconds and configure Max Retries. The transport allows 30 additional seconds.                        |
-| Expected Output Schema is rejected           | Use valid JSON with double quotes and no trailing commas.                                                                   |
-| Screenshot settings are rejected             | HTML, Markdown, and JSON use boolean toggles. Get Screenshot uses full, top, or a supported viewport.                       |
-| Screenshot output is text rather than a file | Decode the Base64 output into binary before passing it to a node requiring a file.                                          |
-| Old configuration fields still appear        | Restart `npm run dev`, reload the editor, and confirm n8n is loading this local package rather than another installed copy. |
-| An output expression returns undefined       | Inspect the node's output JSON and map the actual response fields.                                                          |
-
-## Migration
-
-**Get Account Info** is now named **Get Status**. Its internal operation identifier is retained so existing selections continue to work.
-
-Geo Code is in the main configuration. Browser Rendering choices are **True**, **False**, and **None**. HTML and Markdown use boolean Screenshot toggles and have no Action input. `proxy`, `proxyCountry`, `super`, `returnCookie`, `tokenCap`, and `waitUntil` are not exposed or forwarded.
-
-Web Search and ordinary JSON extraction use GET. Results are always saved for page operations. Get Screenshot sends `html=false`, although the API may still return HTML.
-
-The previous Extraction, Results, Scraper Creation, Scraper Runs, and Crawl Website URLs resources are unavailable. Rebuild workflows using those resources with the supported operations.
+| Symptom                                              | What to check                                                                                                                                                               |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication fails                                 | Check the token in the selected MrScraper API credential.                                                                                                                   |
+| Dynamic content is missing                           | Set Browser Rendering to True, or add Wait for Selector, which always sends `browserRendering=true`.                                                                        |
+| A scrape takes too long                              | Set Timeout up to 330 seconds and configure Max Retries. The transport allows 30 additional seconds.                                                                        |
+| Token Cap is rejected                                | Enter a whole number of at least 1, or remove the option for no limit.                                                                                                      |
+| A page behind a login returns the signed-out version | Add **Options > Cookies** with the session cookies as name=value pairs separated by semicolons. Cookies are available for Scrape HTML, Scrape Markdown, and Get Screenshot. |
+| Expected Output Schema is rejected                   | Use valid JSON with double quotes and no trailing commas.                                                                                                                   |
+| Screenshot settings are rejected                     | Scrape HTML and Scrape JSON use a Screenshot toggle. Get Screenshot uses full, top, or a supported viewport.                                                                |
+| Screenshot output is text rather than a file         | Decode the base64 output into binary before passing it to a node requiring a file.                                                                                          |
+| Old configuration fields still appear                | Restart `npm run dev`, reload the editor, and confirm n8n is loading this local package rather than another installed copy.                                                 |
+| An output expression returns undefined               | Inspect the node's output JSON and map the actual response fields.                                                                                                          |
 
 ## Development
 
@@ -445,7 +504,7 @@ npm run lint
 npm test
 ```
 
-Tests build the package and verify resources, input visibility, authentication configuration, request preparation, validation, and JSON GET/POST fallback without calling the production API. To check live behavior, execute the corresponding operation in your local n8n instance with your credential; scraping and search consume quota.
+Tests build the package and verify resources, input visibility, descriptions, authentication configuration, request preparation and query order, validation, and JSON GET/POST fallback without calling the production API. To check live behavior, execute the corresponding operation in your local n8n instance with your credential; scraping and search consume quota.
 
 ## Resources
 

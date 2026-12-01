@@ -26,7 +26,8 @@ export const scraperApiDescription: INodeProperties[] = [
 				name: 'Get Screenshot',
 				value: 'getScreenshot',
 				action: 'Get a screenshot',
-				description: 'Capture a full page, top viewport, or custom viewport screenshot',
+				description:
+					'Capture a base64 PNG screenshot of the full page, the first viewport, or a custom viewport. Browser rendering is always enabled.',
 				routing: {
 					request: {
 						...apiRequest,
@@ -54,7 +55,7 @@ export const scraperApiDescription: INodeProperties[] = [
 				name: 'Scrape HTML',
 				value: 'scrapeHtml',
 				action: 'Scrape HTML',
-				description: 'Retrieve the full HTML of a web page',
+				description: 'Retrieve the raw HTML of a page. Browser rendering is optional.',
 				routing: {
 					request: {
 						...apiRequest,
@@ -72,7 +73,7 @@ export const scraperApiDescription: INodeProperties[] = [
 				name: 'Scrape JSON',
 				value: 'scrapeJson',
 				action: 'Scrape JSON',
-				description: 'Extract structured JSON data from a web page using a natural language prompt',
+				description: 'Extract structured JSON from a page using a natural-language prompt',
 				routing: {
 					request: {
 						...apiRequest,
@@ -86,7 +87,7 @@ export const scraperApiDescription: INodeProperties[] = [
 				name: 'Scrape Markdown',
 				value: 'scrapeMarkdown',
 				action: 'Scrape markdown',
-				description: 'Convert a web page into clean, readable Markdown',
+				description: 'Retrieve a page as clean Markdown. Browser rendering is optional.',
 				routing: {
 					request: {
 						...apiRequest,
@@ -113,7 +114,7 @@ export const scraperApiDescription: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource,
-				operation: ['scrapeHtml', 'scrapeMarkdown', 'getScreenshot', 'scrapeBrand'],
+				operation: ['scrapeBrand'],
 			},
 		},
 		description: 'Full URL of the page to scrape, including the https:// prefix',
@@ -126,8 +127,8 @@ export const scraperApiDescription: INodeProperties[] = [
 		default: '',
 		required: true,
 		placeholder: 'https://example.com',
-		displayOptions: { show: { resource, operation: ['scrapeJson'] } },
-		description: 'Full URL of the page to extract data from, including the https:// prefix',
+		displayOptions: { show: { resource, operation: pageOperations } },
+		description: 'Absolute HTTP or HTTPS URL of the page to process',
 		routing: { send: { type: 'query', property: 'url' } },
 	},
 	{
@@ -139,7 +140,8 @@ export const scraperApiDescription: INodeProperties[] = [
 		required: true,
 		placeholder: 'Extract the product name, price, and availability',
 		displayOptions: { show: { resource, operation: ['scrapeJson'] } },
-		description: 'Describe the data you want to extract from the page',
+		description:
+			'Describe the data shape you want back (e.g. fields like title, price, rating). This prompt only parses the scraped content. It cannot instruct the scraper flow itself.',
 		routing: {
 			send: {
 				type: 'query',
@@ -164,7 +166,8 @@ export const scraperApiDescription: INodeProperties[] = [
 		type: 'string',
 		default: 'full',
 		displayOptions: { show: { resource, operation: ['getScreenshot'] } },
-		description: 'Area of the page to capture',
+		description:
+			'Full (default) captures the entire scroll height, top captures the first viewport, or a custom size WIDTHxHEIGHT with optional -ZOOM, e.g. 1280x800 or 1920x1080-75. Width/height 100 to 3840, zoom 25 to 300.',
 		routing: { send: { type: 'query', property: 'screenshot' } },
 	},
 	{
@@ -180,7 +183,8 @@ export const scraperApiDescription: INodeProperties[] = [
 		displayOptions: {
 			show: { resource, operation: ['scrapeHtml', 'scrapeMarkdown', 'scrapeJson'] },
 		},
-		description: 'Send true or false, or choose none to omit browserRendering from the request',
+		description:
+			'Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true.',
 		routing: { send: { type: 'query', property: 'browserRendering' } },
 	},
 	{
@@ -191,7 +195,7 @@ export const scraperApiDescription: INodeProperties[] = [
 		displayOptions: {
 			show: { resource, operation: ['scrapeHtml', 'scrapeMarkdown', 'scrapeJson'] },
 		},
-		description: 'Whether to use a warm start for more reliable scraping',
+		description: 'Whether to warm up session before going directly to the target URL',
 		routing: { send: { type: 'query', property: 'warmStart' } },
 	},
 	{
@@ -201,7 +205,7 @@ export const scraperApiDescription: INodeProperties[] = [
 		default: '',
 		placeholder: 'e.g. us',
 		displayOptions: { show: { resource, operation: pageOperations } },
-		description: 'Two-letter code of the country to load the page from, such as us or gb',
+		description: 'Two-letter country code to load the page from, sent in lowercase',
 		routing: { send: { type: 'query', property: 'geoCode' } },
 	},
 	{

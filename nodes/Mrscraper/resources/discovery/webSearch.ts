@@ -16,7 +16,7 @@ export const webSearchDescription: INodeProperties[] = [
 		displayOptions: {
 			show: showOnlyForWebSearch,
 		},
-		description: 'Keywords or a question to search for, such as "best hotels in New York"',
+		description: 'Search query text, trimmed before sending, containing 1 to 1000 characters',
 		routing: {
 			send: {
 				type: 'query',
@@ -33,7 +33,7 @@ export const webSearchDescription: INodeProperties[] = [
 		displayOptions: {
 			show: showOnlyForWebSearch,
 		},
-		description: 'Two-letter country code for localized results, such as us or gb',
+		description: 'Two-letter country code to search from, sent in lowercase',
 		routing: {
 			send: {
 				type: 'query',
@@ -56,7 +56,8 @@ export const webSearchDescription: INodeProperties[] = [
 		displayOptions: {
 			show: showOnlyForWebSearch,
 		},
-		description: 'Number of search results to return, with a minimum of 10',
+		description:
+			'Number of search results to request, as an integer from 10 to 100. Fewer results may be returned.',
 		routing: {
 			send: {
 				type: 'query',

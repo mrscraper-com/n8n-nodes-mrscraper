@@ -1,7 +1,14 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { INodeProperties, PreSendAction } from 'n8n-workflow';
 
 const showOnlyForAccount = {
 	resource: ['account'],
+};
+
+// n8n replaces routing.request.timeout with its own default before preSend runs,
+// so the fixed 600-second status deadline is set here.
+const setStatusTimeout: PreSendAction = async function (requestOptions) {
+	requestOptions.timeout = 600000;
+	return requestOptions;
 };
 
 export const accountDescription: INodeProperties[] = [
@@ -25,6 +32,7 @@ export const accountDescription: INodeProperties[] = [
 						method: 'GET',
 						url: '/api/v1/subscription-accounts',
 					},
+					send: { preSend: [setStatusTimeout] },
 				},
 			},
 		],
