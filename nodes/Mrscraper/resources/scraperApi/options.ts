@@ -17,7 +17,7 @@ export const scraperOptions: INodeProperties[] = [
 		type: 'string',
 		typeOptions: { password: true },
 		default: '',
-		placeholder: 'e.g. cookie_name=value',
+		placeholder: 'e.g. cookie_name=value; another_cookie=value',
 		displayOptions: {
 			show: { '/operation': ['scrapeHtml', 'scrapeMarkdown', 'getScreenshot'] },
 		},
@@ -100,7 +100,7 @@ export const scraperOptions: INodeProperties[] = [
 		name: 'waitForSelector',
 		type: 'string',
 		default: '',
-		placeholder: 'e.g. .product-list',
+		placeholder: 'e.g. #content, .product-list, Hotel List',
 		description:
 			'Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true.',
 		routing: {
