@@ -42,7 +42,7 @@ export const scraperOptions: INodeProperties[] = [
 		default: 3,
 		typeOptions: { minValue: 0, numberPrecision: 0 },
 		description:
-			'Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit.',
+			'Maximum number of retries, as a non-negative integer. Omit this parameter for no limit.',
 		routing: { send: { type: 'query', property: 'maxRetries' } },
 	},
 	{
