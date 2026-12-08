@@ -5,35 +5,33 @@ const { Mrscraper } = require('../dist/nodes/Mrscraper/Mrscraper.node.js');
 const { MrscraperApi } = require('../dist/credentials/MrscraperApi.credentials.js');
 
 const { description } = new Mrscraper();
-const node = { typeVersion: 3 };
+const node = { typeVersion: 4 };
 const resource = () => description.properties.find((p) => p.name === 'resource');
 const operations = (value) =>
 	description.properties.find(
 		(p) => p.name === 'operation' && p.displayOptions.show.resource.includes(value),
 	);
 const operation = (value) => operations('scraperApi').options.find((p) => p.value === value);
-const parameters = (values) =>
+const parameters = (values, typeVersion = 4) =>
 	NodeHelpers.getNodeParameters(
 		description.properties,
 		{ resource: 'scraperApi', ...values },
 		true,
 		false,
-		{ typeVersion: 3 },
+		{ typeVersion },
 		description,
 	);
 const field = (name, values) =>
 	description.properties.find(
-		(p) =>
-			p.name === name &&
-			NodeHelpers.displayParameter(values, p, { typeVersion: 3 }, description, values),
+		(p) => p.name === name && NodeHelpers.displayParameter(values, p, node, description, values),
 	);
-const context = (values, helpers = {}) => ({
+const context = (values, helpers = {}, typeVersion = 4) => ({
 	getNodeParameter(name, fallback) {
 		if (name in values) return values[name];
 		if (arguments.length > 1) return fallback;
 		throw new Error(`Unexpected parameter: ${name}`);
 	},
-	getNode: () => ({ name: 'MrScraper', type: 'n8n-nodes-mrscraper.mrscraper', typeVersion: 3 }),
+	getNode: () => ({ name: 'MrScraper', type: 'n8n-nodes-mrscraper.mrscraper', typeVersion }),
 	helpers,
 });
 
@@ -72,7 +70,8 @@ const merge = (target, source) => {
 	}
 	return target;
 };
-const route = async (values) => {
+const route = async (values, typeVersion = 4) => {
+	const node = { typeVersion };
 	const resolved = NodeHelpers.getNodeParameters(
 		description.properties,
 		values,
@@ -110,16 +109,20 @@ const route = async (values) => {
 	const { timeout } = values.requestOptions ?? {};
 	request.timeout = timeout || 300000;
 	let options = request;
-	for (const action of preSend) options = await action.call(context(resolved), options);
+	for (const action of preSend)
+		options = await action.call(context(resolved, {}, typeVersion), options);
 	return options;
 };
-const page = (operationName, values = {}) =>
-	route({
-		resource: 'scraperApi',
-		operation: operationName,
-		url: 'https://example.com',
-		...values,
-	});
+const page = (operationName, values = {}, typeVersion = 4) =>
+	route(
+		{
+			resource: 'scraperApi',
+			operation: operationName,
+			url: 'https://example.com',
+			...values,
+		},
+		typeVersion,
+	);
 
 // Standard texts of the MrScraper Standard Service Reference v1.3.
 const standardServices = {
@@ -176,7 +179,8 @@ const adapt = (text, type) => {
 	return result[0].toUpperCase() + result.slice(1);
 };
 // Fields shown in the node for the given values, including added collection options.
-const shown = (values) => {
+const shown = (values, typeVersion = 4) => {
+	const node = { typeVersion };
 	const resolved = NodeHelpers.getNodeParameters(
 		description.properties,
 		values,
@@ -204,7 +208,7 @@ const shown = (values) => {
 const brandUrlDescription = 'Full URL of the page to scrape, including the https:// prefix';
 
 test('the node exposes exactly three resources and only the requested operations', () => {
-	assert.equal(description.version, 3);
+	assert.deepEqual(description.version, [3, 4]);
 	assert.deepEqual(
 		resource()
 			.options.map((p) => p.name)
@@ -516,6 +520,61 @@ test('Screenshot is boolean for HTML and JSON, absent for Markdown, and saved va
 	assert.equal(area.type, 'string');
 	assert.equal(area.default, 'full');
 	assert.deepEqual(area.routing.send, { type: 'query', property: 'screenshot' });
+});
+
+test('Markdown keeps the Screenshot option and saved values on node v3 only', async () => {
+	const saved = { operation: 'scrapeMarkdown', options: { screenshot: true } };
+	const v3 = shown({ resource: 'scraperApi', ...saved }, 3).screenshot;
+	assert.equal(v3.type, 'boolean');
+	assert.equal(v3.default, false);
+	assert.deepEqual(v3.displayOptions.show, { '/operation': ['scrapeMarkdown'], '@version': [3] });
+	assert.deepEqual(v3.routing.send, { type: 'query', property: 'screenshot' });
+	assert.equal(parameters(saved, 3).options.screenshot, true);
+	assert.equal(shown({ resource: 'scraperApi', ...saved }, 4).screenshot, undefined);
+	assert.equal('screenshot' in parameters(saved, 4).options, false);
+	for (const typeVersion of [3, 4]) {
+		for (const screenshot of [undefined, false, true]) {
+			for (const browserRendering of ['none', 'false', 'true']) {
+				const request = await page(
+					'scrapeMarkdown',
+					{
+						browserRendering,
+						options: screenshot === undefined ? {} : { screenshot },
+					},
+					typeVersion,
+				);
+				assert.equal(request.qs.screenshot, typeVersion === 3 ? (screenshot ?? false) : false);
+				assert.equal(
+					request.qs.browserRendering,
+					{ none: undefined, false: false, true: true }[browserRendering],
+				);
+				assert.equal(request.qs.markdown, true);
+				assert.equal(request.qs.html, false);
+			}
+		}
+		const waiting = await page(
+			'scrapeMarkdown',
+			{
+				browserRendering: 'false',
+				options: { screenshot: true, waitForSelector: 'body' },
+			},
+			typeVersion,
+		);
+		assert.equal(waiting.qs.browserRendering, true);
+		// Other operations retain their request behavior on both node versions.
+		for (const name of ['scrapeHtml', 'scrapeJson', 'getScreenshot']) {
+			assert.deepEqual(await page(name, {}, typeVersion), await page(name, {}, 4));
+		}
+	}
+	// Guard execution as well as UI visibility: stale v4 query values cannot enable screenshots.
+	const prepare = operation('scrapeMarkdown').routing.send.preSend[0];
+	const request = (screenshot, typeVersion) =>
+		prepare.call(context({ operation: 'scrapeMarkdown' }, {}, typeVersion), {
+			qs: { url: 'https://example.com', screenshot },
+		});
+	assert.equal((await request(true, 3)).qs.screenshot, true);
+	assert.equal((await request(true, 4)).qs.screenshot, false);
+	await assert.rejects(() => request('full', 3), /Screenshot must be true or false/);
 });
 
 test('default page requests send the standard query fields in order', async () => {

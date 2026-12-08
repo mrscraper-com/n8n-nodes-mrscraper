@@ -24,6 +24,8 @@ Install `n8n-nodes-mrscraper` through **Settings > Community Nodes** in your n8n
 
 For local development with this repository, see [Development](#development).
 
+Package 7.0.1 supports node versions 3 and 4. Existing workflows keep node v3, including **Options > Screenshot** for Scrape Markdown and saved `options.screenshot` values. New nodes use v4, where Scrape Markdown always sends `screenshot=false` and the Screenshot option is hidden. Use **Get Screenshot** when you need a screenshot on v4. The configuration below describes v4.
+
 ## Authentication
 
 1. Obtain an API token from [the MrScraper app](https://app.mrscraper.com/api-tokens).
@@ -156,6 +158,8 @@ Use `{{ $json.html }}` in a following node, or connect an **HTML** node to extra
 ### Scrape Markdown
 
 Retrieve a page as clean Markdown. Browser rendering is optional.
+
+On node v3, **Options > Screenshot** remains available as a boolean (default `false`) and its value is sent as `screenshot`. Node v4 always sends `screenshot=false`.
 
 **Configuration details**
 

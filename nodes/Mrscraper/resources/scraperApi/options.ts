@@ -54,8 +54,16 @@ export const scraperOptions: INodeProperties[] = [
 		description: 'Whether to include the page HTML in the response',
 		routing: { send: { type: 'query', property: 'html' } },
 	},
-	// Scrape HTML and Scrape JSON each show their own Screenshot option under the same name,
-	// so saved options.screenshot values keep working for both operations.
+	// Keep the saved options.screenshot parameter for Markdown workflows on node v3.
+	{
+		displayName: 'Screenshot',
+		name: 'screenshot',
+		type: 'boolean',
+		default: false,
+		displayOptions: { show: { '/operation': ['scrapeMarkdown'], '@version': [3] } },
+		description: 'Whether to include a Base64-encoded screenshot with the result',
+		routing: { send: { type: 'query', property: 'screenshot' } },
+	},
 	{
 		displayName: 'Screenshot',
 		name: 'screenshot',

@@ -155,7 +155,9 @@ export const preparePageRequest: PreSendAction = async function (requestOptions)
 		// Capturing a screenshot requires a browser.
 		if (screenshot) values.browserRendering = true;
 	} else if (operation === 'scrapeMarkdown') {
-		Object.assign(values, { markdown: true, html: false, screenshot: false });
+		const screenshot = this.getNode().typeVersion === 3 ? (input('screenshot') ?? false) : false;
+		if (typeof screenshot !== 'boolean') fail('Screenshot must be true or false');
+		Object.assign(values, { markdown: true, html: false, screenshot });
 	} else if (operation === 'getScreenshot') {
 		const capture = String(input('screenshot') ?? 'full');
 		const match = /^(\d{3,4})x(\d{3,4})(?:-(\d{2,3}))?$/.exec(capture);
