@@ -15,7 +15,7 @@ Services share their upstream API with the MrScraper CLI and SDKs. This integrat
 | Scraper API | [Get Screenshot](#get-screenshot)   | Capture a base64 PNG screenshot of the full page, the first viewport, or a custom viewport. Browser rendering is always enabled. |
 | Scraper API | [Scrape Brand](#scrape-brand)       | Extract a website's colors, typography, logos, and social links as JSON.                                                         |
 | Scraper API | [Scrape JSON](#scrape-json)         | Extract structured JSON from a page using a natural-language prompt.                                                             |
-| Discovery   | [Web Search](#web-search)           | Search the web and return ranked results with titles, URLs, descriptions, and sources.                                           |
+| Discovery   | [Web Search](#web-search)           | Search the web and return titles, URLs, descriptions, and sources.                                                               |
 | Account     | [Get Status](#get-status)           | Return the raw account status API response without summarizing, redacting body fields, or adding calculated fields.              |
 
 ## Installation
@@ -372,7 +372,7 @@ Extracted results are in `{{ $json.data }}` and follow the requested schema. Use
 
 ### Web Search
 
-Search the web and return ranked results with titles, URLs, descriptions, and sources.
+Search the web and return titles, URLs, descriptions, and sources.
 
 Select **Resource > Discovery** and **Operation > Web Search**.
 

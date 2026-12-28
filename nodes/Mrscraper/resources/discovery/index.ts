@@ -15,7 +15,7 @@ export const discoveryDescription: INodeProperties[] = [
 				value: 'webSearch',
 				action: 'Search the web',
 				description:
-					'Search the web and return ranked results with titles, URLs, descriptions, and sources',
+					'Search the web and return titles, URLs, descriptions, and sources',
 				routing: {
 					request: {
 						method: 'GET',

@@ -134,7 +134,7 @@ const standardServices = {
 		'Capture a base64 PNG screenshot of the full page, the first viewport, or a custom viewport. Browser rendering is always enabled.',
 	scrapeJson: 'Extract structured JSON from a page using a natural-language prompt.',
 	webSearch:
-		'Search the web and return ranked results with titles, URLs, descriptions, and sources.',
+		'Search the web and return titles, URLs, descriptions, and sources.',
 };
 const standardParameters = {
 	url: 'Absolute HTTP or HTTPS URL of the page to process.',
